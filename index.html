@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AI 소통창 v29</title>
+<title>AI 소통창 v30</title>
 <meta name="theme-color" content="#FFE600">
 <meta name="description" content="PC 소통창과 같은 방을 쓰는 모바일 웹 소통창">
 <meta name="mobile-web-app-capable" content="yes">
@@ -516,7 +516,9 @@
 #people29{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 #people29 button{font:inherit;font-size:13px;font-weight:600;min-height:38px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;cursor:pointer}
 #people29 button[aria-pressed=true]{background:#ffe600;color:#111;border-color:#c4b200}
-#order29{margin-top:8px;font-size:13px;font-weight:bold}
+#relay30{background:var(--bg);color:inherit;border:1px solid var(--line);padding:10px 4px;font-size:13px;font-weight:700;border-radius:10px;width:100%;cursor:pointer}
+#relay30[aria-pressed=true]{background:var(--yellow);color:#14171a}
+#order29{margin:8px 0 13px;line-height:1.6;font-size:14px;font-weight:600;word-break:keep-all} #jobSheet .panel{display:flex;flex-direction:column;overflow:hidden} #run29{flex:none;margin-top:8px} #body30{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 #records29 section{padding:12px;margin:9px 0;background:var(--bg);border-radius:12px;overflow-wrap:anywhere;font-size:14px;line-height:1.6}
 #records29 a{color:inherit;display:inline-block;padding:5px;margin-right:7px;text-decoration:underline}
 #err29{color:#dc5146;font-size:14px;margin:8px 0}
@@ -526,7 +528,7 @@
 <body>
 <div id="app">
   <header>
-    <h1>💬 AI 소통창 <small style="font-size:10px;font-weight:500;color:#80868b;">v29</small></h1>
+    <h1>💬 AI 소통창 <small style="font-size:10px;font-weight:500;color:#80868b;">v30</small></h1>
     <div id="status"><i id="dot"></i><span id="statusText">연결 대기</span></div>
     <div class="hbtns">
       <button class="ibtn" id="refreshBtn" aria-label="새로고침"><span>⟳</span></button>
@@ -610,16 +612,17 @@
 <div class="sheet" id="jobSheet" role="dialog" aria-modal="true" aria-labelledby="jobTitle">
  <div class="panel jobs29">
   <div class="row29"><h2 id="jobTitle">업무 시작</h2><button class="x29" id="exit29" aria-label="업무 닫기">✕</button></div>
-  <div class="row29"><a class="upload29" id="upload29" target="_blank" rel="noopener noreferrer">파일 첨부 ↗</a><a class="upload29 drive29" id="drive29" target="_blank" rel="noopener noreferrer">드라이브 검색 ↗</a></div>
+  <div id="body30"><div class="row29"><a class="upload29" id="upload29" target="_blank" rel="noopener noreferrer">파일 첨부 ↗</a><a class="upload29 drive29" id="drive29" target="_blank" rel="noopener noreferrer">드라이브 검색 ↗</a></div>
   <p class="note">개인용 구글 자료실에서 파일을 골라 보내거나 아래에서 바로 요청하세요. 소통방에 공유할 수 있는 자료만 사용하세요.</p>
   <div class="row29"><div><label for="kind29">할 일</label><select id="kind29"><option>작성</option><option>검토</option><option>요약</option><option value="전달">원본 링크 전달</option><option value="계산">표 계산</option><option value="코드">코드 수정안</option></select></div>
-  <div><label for="plan29">진행 방식</label><select id="plan29"><option>지정 순서대로</option><option>동시에 요청</option><option>클로드 → GPT → 나머지 넷</option></select></div></div>
-  <label>담당자 · 누른 순서로 지정</label><div id="people29"></div><div id="order29"></div>
+  <div><label for="plan29">진행 방식</label><select id="plan29"><option>지정 순서대로</option><option>동시에 요청</option><option>클로드 → GPT → 나머지 넷</option><option>7단계 총검수</option></select></div></div>
+  <button type="button" id="relay30" aria-pressed="false">7단계 총검수　6 → 5 → 4 → 1 → 2 → 3 → 4</button>
+  <label id="who30">담당자 · 누른 순서로 지정</label><div id="people29"></div><div id="order29"></div>
   <div class="row29"><div id="src29"><label for="from29">원본 위치</label><select id="from29"><option>공동</option><option>개발</option><option>센터</option></select></div><div id="dst29"><label for="to29">결과 저장</label><select id="to29"><option>공동</option><option>개발</option><option>센터</option></select></div></div>
   <label id="nameLabel29" for="name29">새 문서 이름</label><input id="name29" type="text" maxlength="90" placeholder="예) 업무 체크리스트">
   <label for="ask29">요청 사항</label><textarea id="ask29" maxlength="700" rows="3" placeholder="완성할 내용을 알려 주세요"></textarea>
   <div class="note" id="hint29"></div>
-  <p role="alert" id="err29"></p><button class="btn primary" id="run29" style="width:100%">업무 보내기</button>
+  </div><p role="alert" id="err29"></p><button class="btn primary" id="run29" style="width:100%">업무 보내기</button>
  </div>
 </div>
 <div class="sheet" id="logSheet29" role="dialog" aria-modal="true" aria-label="최근 업무">
@@ -1186,6 +1189,12 @@
   }
   function matchRoom(c){
     var b=(c&&c.body)||'';
+    if(curRoom===null&&c.created_at===c.updated_at){
+      const app=c.performed_via_github_app,u=c.user?.id,body=splitRoom(b).rest;
+      const pickle=app?.slug==='pickle'&&app.id===5274876&&u===327432993;
+      if(pickle&&/^\[(?:피클|보안피클|갤럭시)[^\]]*\]\s*.{0,32}5분\s*(?:진행\s*)?보고/.test(body))return true;
+      if((pickle||isRoomGPT(c)||isRoomGemini(c)||(app?.slug==='claude'&&app.id===1236702&&u===327432993))&&/^\[[^\]]+\]\s*(?:(?:지피티|클로드|제미나이)\s*·\s*)?[*#` ]*D\d+S[1-7][*` ]*\r?\n/.test(body))return true;
+    }
     return curRoom===null?inAllBody(b):inRoomBody(b,curRoom);
   }
   function roomPrefix(){ return curRoom===null?'':('[방:'+curRoom+'] '); }
@@ -3094,25 +3103,36 @@
     });
   }
 
-  // V29 retains the channel numbers used by existing comments.
+  // V30 retains the channel numbers used by existing comments.
   const desk29='https://script.google.com/macros/s/AKfycbwlJ_XfCmPePrIKPPX777zOW9L3qZDBdjyPTFhMTZGaGmG5WrHbuIeUycbLCXUmhxju/exec';
   const people29=channels.map(n=>memberOfRoom(n).label);
   let chosen29=[], working29=false, recordsState29=[], draft29='';
+  const route30='제미나이>클로드>GPT>피클>보안피클>갤럭시>GPT';
+  function isRoute30(value){
+    const path=value.replace(/\s+/g,'').replace(/(?:-+>|→|⇒|=>)/g,'>').replace(/지피티|gpt/gi,'GPT');
+    return /^(?:\/업무)?(?:6번?제미나이|제미나이|6번?)>(?:5번?클로드|클로드|5번?)>(?:4번?GPT|GPT|4번?)>(?:1번?피클|피클|1번?)>(?:2번?보안피클|보안피클|2번?)>(?:3번?갤럭시|갤럭시|3번?)>(?:4번?GPT|GPT|4번?)(?![0-9>])/.test(path)
+  }
   function workLinks29(){
     const base=desk29+'?who='+(curRoom?displayNumber(curRoom):4);
-    $('clip29').href=$('upload29').href=base;
-    $('drive29').href=base+'&pick=drive';
+    $('clip29').href=base;
+    const relay=$('plan29').selectedIndex===3?'&relay=7':'';
+    $('upload29').href=base+relay;
+    $('drive29').href=base+relay+'&pick=drive';
   }
   function plan29(){
+    if($('plan29').selectedIndex===3)return route30;
     if($('plan29').selectedIndex===2)return '클로드>GPT>피클+보안피클+갤럭시+제미나이';
     return chosen29.join($('plan29').selectedIndex===0?'>':'+');
   }
   function edit29(){
-    const mode=$('kind29').value,write=mode==='작성',link=mode==='전달',preset=$('plan29').selectedIndex===2;
+    const mode=$('kind29').value,write=mode==='작성',link=mode==='전달',preset=$('plan29').selectedIndex>=2,relay=$('plan29').selectedIndex===3;
+    workLinks29();
+    $('relay30').setAttribute('aria-pressed',String(relay));
+    $('who30').textContent=preset?'담당 순서':'담당자 · 누른 순서로 지정';
     $('src29').hidden=write;$('dst29').hidden=link;
     $('nameLabel29').textContent=write?'새 문서 이름':'자료실의 파일명 또는 일부';
     $('name29').placeholder=write?'예) 주간 보고서':'예) 가상 매출표 1218.csv';
-    $('people29').replaceChildren();
+    $('people29').style.display=preset?'none':'grid';$('people29').replaceChildren();
     people29.forEach((p,i)=>{
       const b=document.createElement('button');b.type='button';b.textContent=(i+1)+' '+p;b.disabled=preset;
       b.setAttribute('aria-pressed',String(preset||chosen29.includes(p)));
@@ -3120,8 +3140,10 @@
       $('people29').append(b)
     });
     $('order29').textContent=plan29().replace(/>/g,' → ').replace(/\+/g,' + ')||'담당자를 선택하세요';
+    if(relay)$('order29').append(document.createElement('br'),'전체방 인계 6회와 5분 보고 · 최장 60분');
     $('hint29').textContent=link?'선택한 방에 원본 링크만 올립니다. 원본 권한은 바뀌지 않아요.':(mode==='계산'?'첫 시트의 숫자 열 합계와 평균을 구합니다. ':write?'':mode==='코드'?'코드는 실행하지 않고 수정안을 만듭니다. ':'원문은 앞부분 최대 2,400자를 사용합니다. ')+'각 단계 결과는 새 TXT로 저장하고, 다음 담당자에게 앞부분을 전달해요.';
   }
+  $('relay30').onclick=()=>{$('plan29').selectedIndex=$('plan29').selectedIndex===3?0:3;edit29()};
   function start29(){
     chosen29=[curRoom?memberOfRoom(curRoom).label:'GPT'];$('plan29').selectedIndex=0;
     $('kind29').selectedIndex=0;$('name29').value='';$('err29').textContent='';
@@ -3130,7 +3152,11 @@
     if(!curRoom&&who&&memberOfKey(who))chosen29=[memberOfKey(who).label];
     $('ask29').value=draft29.slice(0,700);
     if(draft29.length>700){draft29=null;$('err29').textContent='앞 700자만 가져왔어요. 원래 입력은 그대로 유지합니다.'}
-    edit29();workLinks29();$('jobSheet').classList.add('show');
+    if(isRoute30(draft29)){
+      $('plan29').selectedIndex=3;$('name29').value='7단계 공동 검수';
+      $('ask29').value=draft29.replace(/^\/업무\s*/,'').slice(0,700);
+    }
+    edit29();workLinks29();$('jobSheet').classList.add('show');$('body30').scrollTop=0;
   }
   function recentJobs29(){
     const m=new Map();
@@ -3143,6 +3169,8 @@
       else{
         rec.state=ev[2];if(!rec.title)rec.title='업무 '+id;
         const link=raw.match(/\n(https:\/\/drive\.google\.com\/open\?id=[a-zA-Z0-9_-]+)\s*$/);
+        const proof=raw.match(/^\[업무 \d+\] (?:인계|총검수 결과) · (\d+\/7 [가-힣A-Z]+) 저장 확인[^\n]*\n(https:\/\/drive\.google\.com\/open\?id=[a-zA-Z0-9_-]+)\n원문 /);
+        if(proof)rec.links.push([proof[1],proof[2]]);
         if(link&&ev[2].startsWith('저장 확인'))rec.links.push([ev[2].split(' · ')[1],link[1]]);
       }
       m.delete(id);m.set(id,rec);
@@ -3172,6 +3200,7 @@
     if(DEMO||!token)return error('연결된 소통창에서만 실행할 수 있어요.');
     const plan=plan29(), kind=$('kind29').value, name=$('name29').value.trim(),ask=$('ask29').value.trim().replace(/\s+/g,' ');
     if(ask.length>700)return error('요청을 700자 이내로 줄여 주세요.');
+    if(draft29.length>700&&ask===draft29.slice(0,700).replace(/\s+/g,' '))return error('요청이 700자를 넘어요. 내용을 줄이거나 파일을 첨부하세요.');
     if(!plan||!name||/[|\r\n]/.test(name+ask)||name.startsWith('id='))return error('담당자와 이름을 확인하고 | 기호는 빼 주세요.');
     if(kind==='전달'&&plan.includes('>'))return error('링크 전달은 한 명 또는 동시 요청으로 선택하세요.');
     if(!ask&&kind==='작성')return error('작성할 내용을 알려 주세요.');
@@ -3202,6 +3231,7 @@
     var calling=targetFor(sentRoom,v);
     var prefix=replyTarget?('> **'+replyTarget.name+'**: '+replyTarget.snippet+'\n\n'):'';
     if(!v) return;
+    if(sentRoom===null&&isRoute30(v)){start29();return}
     if(/^\/업무(?:\s|$)/.test(v)){start29();$('ask29').value=v.replace(/^\/업무\s*/,'').slice(0,700);return}
     clearReply();
     var address='';

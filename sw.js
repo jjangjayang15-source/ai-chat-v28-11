@@ -1,6 +1,6 @@
 // Only the static shell. Never intercept GitHub API traffic or store credentials or messages.
 const root=self.registration.scope;
-const shell='chat-shell-v29-'+root;
+const shell='chat-shell-v30-'+root;
 self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',event=>{
@@ -11,7 +11,7 @@ self.addEventListener('fetch',event=>{
       const res=await fetch(req);
       if(res.ok&&!res.redirected&&res.headers.get('content-type')?.includes('text/html')){
         const copy=res.clone();
-        if((await copy.text()).includes('<title>AI 소통창 v29</title>')){
+        if((await copy.text()).includes('<title>AI 소통창 v30</title>')){
           try {await (await caches.open(shell)).put(root,res.clone())}catch{}
         }
       }
