@@ -521,6 +521,9 @@
 #order29{margin:8px 0 13px;line-height:1.6;font-size:14px;font-weight:600;word-break:keep-all} #jobSheet .panel{display:flex;flex-direction:column;overflow:hidden} #run29{flex:none;margin-top:8px} #body30{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 #records29 section{padding:12px;margin:9px 0;background:var(--bg);border-radius:12px;overflow-wrap:anywhere;font-size:14px;line-height:1.6}
 #records29 a{color:inherit;display:inline-block;padding:5px;margin-right:7px;text-decoration:underline}
+.reportTitle{font-weight:700;border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.reportRow{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px}
+.times30{opacity:.8;font-size:13px;margin-top:6px}
 #err29{color:#dc5146;font-size:14px;margin:8px 0}
 @media(prefers-color-scheme:dark){#bar29,.jobs29{background:#1c1f23;color:#f1f3f4}#bar29,#jobSheet,#logSheet29{--bg:#303438}}
 @media(min-width:740px){#jobSheet,#logSheet29{align-items:center}.jobs29{border-radius:18px}}
@@ -1059,6 +1062,7 @@
     var app=c&&c.performed_via_github_app;
     if(!app || app.slug!=='pickle' || app.id!==5274876) return null;
     var p=peelLead(c.body), tag=looseSpeakerTag(p.text);
+    if(c.user?.id===327432993&&c.created_at===c.updated_at&&/^\[(보안피클|갤럭시)(?:\|[^\]]*)?\]\s*(?:\[5분 보고 \d+\]|D\d+S[56]\s)/.test(p.text))return p.text.startsWith('[보안피클')?5:6;
     if(tag && (tag.sp.room===5 || tag.sp.room===6)){
       return p.room===null || p.room===tag.sp.room ? tag.sp.room : null;
     }
@@ -3159,8 +3163,16 @@
     edit29();workLinks29();$('jobSheet').classList.add('show');$('body30').scrollTop=0;
   }
   function recentJobs29(){
-    const m=new Map();
+    const m=new Map(),reports=new Map();
     for(const c of sortMsgs()){
+      if(c.user?.id===327432993&&c.performed_via_github_app?.id===5274876&&c.performed_via_github_app.slug==='pickle'&&c.created_at===c.updated_at){
+        const report=/^(?:\[방:[156]\]\s*)?\[(피클|보안피클|갤럭시)(?:\|[^\]]*)?\]\s*\[5분 보고 (\d+)\]/.exec(c.body||'');
+        if(report&&!/D\d+S\d+/.test(c.body)){
+          const items=reports.get(report[2])||{};
+          (items[report[1]]??=[]).push([c.id,c.created_at]);
+          reports.set(report[2],items);
+        }
+      }
       if(c.user?.id!==327432993||c.performed_via_github_app||c.created_at!==c.updated_at)continue;
       const raw=c.body||'',start=raw.startsWith('[PC] /업무 '),ev=raw.match(/^\[업무 (\d+)\] (.*)/);
       if(!start&&!ev)continue;
@@ -3170,11 +3182,18 @@
         rec.state=ev[2];if(!rec.title)rec.title='업무 '+id;
         const link=raw.match(/\n(https:\/\/drive\.google\.com\/open\?id=[a-zA-Z0-9_-]+)\s*$/);
         const proof=raw.match(/^\[업무 \d+\] (?:인계|총검수 결과) · (\d+\/7 [가-힣A-Z]+) 저장 확인[^\n]*\n(https:\/\/drive\.google\.com\/open\?id=[a-zA-Z0-9_-]+)\n원문 /);
-        if(proof)rec.links.push([proof[1],proof[2]]);
+        if(proof){
+          const origin=raw.match(/\n원문 https:\/\/github\.com\/jjangjayang15-source\/AI-Samujang\/issues\/12#issuecomment-(\d+)\s*$/);
+          rec.links.push([proof[1],proof[2],origin?.[1]]);
+          rec.relay=true;
+        }
+        if(ev[2].startsWith('5분 보고 · 자동 집계'))(rec.times??=[]).push(c.created_at);
+        if(/^진행 [1-7]\/7 /.test(ev[2]))rec.relay=true;
         if(link&&ev[2].startsWith('저장 확인'))rec.links.push([ev[2].split(' · ')[1],link[1]]);
       }
       m.delete(id);m.set(id,rec);
     }
+    for(const rec of m.values())if(reports.has(rec.id))rec.reports=reports.get(rec.id);
     recordsState29=Array.from(m.values()).reverse().slice(0,16);
     $('recent29').textContent=recordsState29.length?recordsState29[0].state:'최근 업무 ›';
     if($('logSheet29').classList.contains('show'))showLog29();
@@ -3184,8 +3203,27 @@
     if(!recordsState29.length)pane.textContent='표시할 업무가 없어요.';
     recordsState29.forEach(r=>{
       const card=document.createElement('section'),heading=document.createElement('b'),line=document.createElement('div');
-      heading.textContent=r.title;line.textContent=r.state;card.append(heading,line);
-      for(const [who,url] of r.links){const a=document.createElement('a');a.href=url;a.textContent=who+' 결과 ↗';a.target='_blank';a.rel='noopener noreferrer';card.append(a)}
+      heading.textContent=r.relay?'7단계 총검수 · '+r.id:r.title;line.textContent=r.state;card.append(heading,line);
+      const commentLink=(id,name)=>{
+        const a=document.createElement('a');a.href='https://github.com/jjangjayang15-source/AI-Samujang/issues/12#issuecomment-'+id;
+        a.textContent=name;a.target='_blank';a.rel='noopener noreferrer';return a
+      };
+      if(r.relay||r.reports){
+        const make=(t,cl='')=>{const d=document.createElement('div');d.className=cl;d.textContent=t;card.append(d);return d};
+        const clock=t=>new Date(t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Seoul'});
+        make('5분 보고 · 한국 시각','reportTitle');
+        for(const name of people29.slice(0,3)){
+          const notes=r.reports?.[name]||[],last=notes.at(-1);
+          const d=make(name,'reportRow');
+          if(last)d.append(commentLink(last[0],notes.length+'건 · 최근 '+clock(last[1])+' ↗'));
+          else d.append(' · 수신 기록 없음')
+        }
+        if(r.times)make('자동 집계　'+r.times.map(clock).join(' · '),'times30');
+        if(r.links.length)make('단계별 결과','reportTitle');
+      }
+      for(const [who,url,cid] of r.links){const a=document.createElement('a');a.href=url;a.textContent=who+' 결과 ↗';a.target='_blank';a.rel='noopener noreferrer';
+        if(cid){const d=document.createElement('div');d.className='reportRow';d.append(a,commentLink(cid,'원문 ↗'));card.append(d)}
+        else card.append(a)}
       pane.append(card);
     });
     $('logSheet29').classList.add('show');
