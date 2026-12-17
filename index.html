@@ -500,6 +500,10 @@
 
 </style>
 <style>#text{min-width:0}
+#quick30:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:4px;background:var(--bubble);color:var(--ink);font-size:12.5px;font-weight:600;flex:none;border-top:1px solid var(--line);padding:5px 12px}
+#nudge30{color:white;background:#116456;border:0;font:inherit;cursor:pointer;border-radius:15px;padding:8px 12px}
+#promptSheet30 .btn{flex:1;min-width:0}
+#promptSheet30 [hidden]{display:none}
 #bar29{display:flex;align-items:center;gap:5px;padding:7px 9px 0;background:var(--bubble);flex:none;color:var(--ink)}
 #bar29 button,#bar29 a,.jobs29 .x29{flex:none;font:inherit;font-size:13px;font-weight:700;padding:8px 12px;border:0;border-radius:18px;cursor:pointer;text-decoration:none;background:var(--bg);color:inherit}
 #bar29 #open29{background:var(--yellow);color:#14171a}
@@ -604,6 +608,7 @@
     <button type="button" id="replyClear" style="border:0;background:#d2e3fc;color:#1967d2;border-radius:50%;width:22px;height:22px;font-size:12px;cursor:pointer;">✕</button>
   </div>
 
+  <div id="quick30" hidden><span id="quickLabel30"></span><button id="nudge30" type="button">앱 호출 문구 ↗</button></div>
   <div id="bar29"><a id="clip29" rel="noopener noreferrer" target="_blank">📎 파일</a><button id="open29">업무</button><button id="recent29" aria-label="최근 업무 보기">최근 업무 ›</button></div>
   <footer>
     <button class="fbtn" id="clipBtn" aria-label="클립보드 붙여넣기">📋</button>
@@ -612,6 +617,14 @@
   </footer>
 </div>
 
+<div class="sheet" id="promptSheet30" role="dialog" aria-modal="true" aria-labelledby="wakeTitle30">
+ <div class="panel jobs29">
+  <div class="row29"><h2 id="wakeTitle30">피클 앱 호출</h2><button type="button" class="x29" id="wakeClose30" aria-label="닫기">✕</button></div>
+  <p class="note" id="wakeHelp30"></p>
+  <textarea readonly id="wakeNote30" aria-label="앱 호출 문구" rows="5"></textarea>
+  <div class="row29" style="margin-top:12px"><button type="button" class="btn primary" id="wakeCopy30">문구 복사</button><button type="button" class="btn" id="wakeShare30">공유 앱 선택</button></div>
+ </div>
+</div>
 <div class="sheet" id="jobSheet" role="dialog" aria-modal="true" aria-labelledby="jobTitle">
  <div class="panel jobs29">
   <div class="row29"><h2 id="jobTitle">업무 시작</h2><button class="x29" id="exit29" aria-label="업무 닫기">✕</button></div>
@@ -2071,7 +2084,7 @@
       } else {
         var n=0;
         msgs.forEach(function(c){ if(inRoomBody(c.body||'',curRoom)) n++; });
-        line.textContent=(curRoom===5||curRoom===6)?'보낼 때 '+selected.label+' 이름이 자동으로 붙어요.':'이 탭에서 불러온 메시지 '+n+'개';
+        line.textContent='약 5분마다 새 글을 확인해요. 급하면 전송 후 앱 호출 문구를 이용하세요.';
       }
       cells.appendChild(line);
     } else {
@@ -2422,31 +2435,118 @@
     if(/^@?(?:제미나이(?:야)?|gemini)(?:[\s,，:：!！.?？~]|$)/i.test(txt.trim())) return 'Gemini';
     return '';
   }
+  // A nudge contains only a reference to the owner's original message.
+  const pickleNames30=['피클','보안피클','갤럭시'];
+  function stageCalls30(){
+    const latest=new Map(),now=Date.now();
+    if(!token||DEMO)return;
+    for(const c of sortMsgs()){
+      if(c.user?.id!==327432993||c.created_at!==c.updated_at)continue;
+      const app=c.performed_via_github_app;
+      if(!app){
+        const q=/^\[방:([156])\] \[PC\] (피클|보안피클|갤럭시) 답변 첫 줄에 D(\d+)S([456]) 만 단독으로/.exec(c.body);
+        if(q){
+          const n=Number(q[4])-4,at=Date.parse(c.created_at);
+          if(pickleNames30[n]===q[2]&&+q[1]===[1,5,6][n]&&at<=now+30000&&now-at<420000)
+            latest.set(q[3],{after:c.id,name:q[2],room:+q[1],step:q[4],job:q[3],at,until:at+420000});
+        }
+        const receipt=/^\[업무 (\d+)\] (?:인계|완료|중단|총검수 결과|진행) ·?/.exec(c.body);
+        if(receipt)latest.delete(receipt[1]);
+      }else if(app.id===5274876&&app.slug==='pickle'){
+        const answer=/^(?:\[방:[156]\]\s*)?\[(피클|보안피클|갤럭시)(?:\s*\|[^\]]*)?\]\s*[*#` ]*D(\d+)S([456])[*` ]*\r?\n/.exec(c.body);
+        if(answer&&latest.get(answer[2])?.name===answer[1]&&latest.get(answer[2]).step===answer[3])latest.delete(answer[2]);
+      }
+    }
+    let changed=false;
+    for(const [k,v] of waitingRooms)if(v.job&&!latest.has(v.job)){waitingRooms.delete(k);changed=true}
+    latest.forEach((v,id)=>{if(waitingRooms.get('stage/'+id)?.after!==v.after){waitingRooms.set('stage/'+id,v);changed=true}});
+    if(changed)schedule();
+  }
+  function currentPick30(){
+    let best=null;
+    waitingRooms.forEach(w=>{
+      if(!pickleNames30.includes(w.name)||w.until<=Date.now()||(w.room!==curRoom&&!(w.job&&curRoom===null)))return;
+      if(!best||best.after<w.after)best=w;
+    });
+    return best;
+  }
+  let prompt30=null;
+  function syncPicker30(){
+    const current=token&&!DEMO?currentPick30():null;
+    const bar=$('quick30');
+    bar.hidden=!current;
+    if(prompt30&&(!current||current.after!==prompt30.after))closePrompt30();
+    if(!current)return;
+    const age=Math.floor((Date.now()-current.at)/1000);
+    $('quickLabel30').textContent=(current.job?current.step+'/7 ':'')+current.name+' 답변 대기 · '+(age>=60?Math.floor(age/60)+'분':Math.max(0,age)+'초');
+  }
+  function closePrompt30(){
+    $('promptSheet30').classList.remove('show');
+    $('wakeNote30').value='';prompt30=null;
+  }
+  function validPick30(){
+    const current=currentPick30();
+    const original=prompt30&&msgs.get(prompt30.after);
+    if(!prompt30||!current||current.after!==prompt30.after||!original||original.user?.id!==327432993||
+       original.performed_via_github_app||original.updated_at!==original.created_at||!Number.isSafeInteger(original.id)||!token||DEMO){
+      closePrompt30();toast('대기 중인 요청을 다시 확인해 주세요.');return false;
+    }
+    return true;
+  }
+  $('nudge30').onclick=()=>{
+    prompt30=currentPick30();if(!validPick30())return;
+    const n=prompt30.name;
+    $('wakeTitle30').textContent=n+'에게 확인 요청';
+    $('wakeHelp30').textContent='피클 앱에서 '+n+' 계정에 직접 보내세요. 앱이 공유 목록에 없으면 복사해서 붙여넣으세요. 원문과 토큰은 포함되지 않아요.';
+    $('wakeNote30').value=n+', 연결된 GitHub AI-Samujang 소통방 #12의 댓글 '+prompt30.after+'을 지금 확인해 줘. 소유자가 보낸 수정되지 않은 요청이고 네 담당인 경우에만 원래 방에 한 번 답해 줘. 이미 처리 중이거나 답했다면 반복하지 마.';
+    $('wakeShare30').hidden=typeof navigator.share!=='function';
+    $('promptSheet30').classList.add('show');
+  };
+  $('wakeClose30').onclick=closePrompt30;
+  $('wakeShare30').onclick=async()=>{
+    if(!validPick30())return;
+    try{await navigator.share({text:$('wakeNote30').value});closePrompt30()}
+    catch(e){if(e.name!=='AbortError')toast('공유할 수 없어요. 문구를 복사해 주세요.')}
+  };
+  $('wakeCopy30').onclick=async()=>{
+    if(!validPick30())return;
+    const field=$('wakeNote30');
+    try{await navigator.clipboard.writeText(field.value);closePrompt30();toast('피클 앱에 붙여넣고 보내세요.')}
+    catch(e){field.focus();field.select();toast('선택된 문구를 길게 눌러 복사하세요.')}
+  };
   function watchAnswer(sent,room,agent){
-    waitingRooms.set((room||0)+'/'+agent,{after:sent.id,until:Date.now()+45000});
+    const pick=pickleNames30.includes(agent);
+    const now=Date.now();
+    waitingRooms.set((room||0)+'/'+agent,{name:agent,room:room,after:sent.id,at:now,until:now+(pick?420000:45000)});
     schedule();
   }
   function replyArrived(c){
-    if(!waitingRooms.size) return;
-    var room=pickleRoom(c);
-    var target=room?memberOfRoom(room).key:isRoomGPT(c)?'GPT':isRoomClaude(c)?'Claude':(isRoomGemini(c)?'Gemini':'');
-    if(!target) return;
-    if(room && peelLead(c.body).room===null){
-      var direct=room+'/'+target, pendingReply=waitingRooms.get(direct);
-      if(pendingReply && c.id>pendingReply.after){ waitingRooms.delete(direct); schedule(); }
+    if(!waitingRooms.size || c.created_at!==c.updated_at)return;
+    const room=pickleRoom(c),tag=peelLead(c.body);
+    if(room){
+      if(c.user?.id!==327432993||/^\[PC\]|^\[[^\]]+\]\s*(?:\[5분 보고 |D\d+S[1-7]\b|[123]번 .{0,8}5분 진행 보고)/.test(tag.text))return;
+      const actor=/^\[(피클|보안피클|갤럭시)(?:\s*\|[^\]]*)?\]/.exec(tag.text);
+      if(!actor||actor[1]!==memberOfRoom(room).key)return;
+      const key=(tag.room||0)+'/'+actor[1];
+      const mark=waitingRooms.get(key);
+      if(mark&&c.id>mark.after){waitingRooms.delete(key);schedule()}
+      const other=waitingRooms.get(room+'/'+actor[1]);
+      if(tag.room===null&&other&&c.id>other.after){waitingRooms.delete(room+'/'+actor[1]);schedule()}
+      return;
     }
-    var key=(peelLead(c.body).room||0)+'/'+target, watch=waitingRooms.get(key);
-    if(watch && c.id>watch.after){
-      waitingRooms.delete(key);
-      schedule();
-    }
+    const target=isRoomGPT(c)?'GPT':isRoomClaude(c)||c.performed_via_github_app?.id===1236702?'Claude':isRoomGemini(c)?'Gemini':'';
+    if(!target)return;
+    const key=(tag.room||0)+'/'+target,watch=waitingRooms.get(key);
+    if(watch&&c.id>watch.after){waitingRooms.delete(key);schedule()}
   }
   function schedule(){
     clearTimeout(timer);
-    if(!token || DEMO) return;
+    if(!token || DEMO){syncPicker30();return;}
     var now=Date.now();
     waitingRooms.forEach(function(w,key){ if(w.until<=now) waitingRooms.delete(key); });
+    syncPicker30();
     var fast=waitingRooms.size>0 && !document.hidden;
+    var recentFast=fast&&Array.from(waitingRooms.values()).some(w=>now-w.at<45000);
     timer=setTimeout(function(){
       if(token && !document.hidden && !busy && navigator.onLine!==false){
         if(!fast) pollCounter++;
@@ -2454,7 +2554,7 @@
         requestSync(!lastSync?'initial':(!fast && pollCounter%RECONCILE_EVERY===0?'reconcile':'incremental'));
       }
       schedule();
-    },fast?2000:POLL_MS);
+    },fast?(recentFast?2000:3000):POLL_MS);
   }
   document.addEventListener('visibilitychange',schedule);
 
@@ -2786,7 +2886,7 @@
   }
 
   function render(adjustForPrepend){
-    recentJobs29();workLinks29();
+    recentJobs29();workLinks29();stageCalls30();syncPicker30();
     if(curRoom!==null){
       var seenNow=latestTagged(curRoom);
       if(seenNow && seenNow!==roomSeen[String(curRoom)]){
@@ -3156,7 +3256,7 @@
     if(!curRoom&&who&&memberOfKey(who))chosen29=[memberOfKey(who).label];
     $('ask29').value=draft29.slice(0,700);
     if(draft29.length>700){draft29=null;$('err29').textContent='앞 700자만 가져왔어요. 원래 입력은 그대로 유지합니다.'}
-    if(isRoute30(draft29)){
+    if(draft29&&isRoute30(draft29)){
       $('plan29').selectedIndex=3;$('name29').value='7단계 공동 검수';
       $('ask29').value=draft29.replace(/^\/업무\s*/,'').slice(0,700);
     }
@@ -3238,7 +3338,7 @@
     if(DEMO||!token)return error('연결된 소통창에서만 실행할 수 있어요.');
     const plan=plan29(), kind=$('kind29').value, name=$('name29').value.trim(),ask=$('ask29').value.trim().replace(/\s+/g,' ');
     if(ask.length>700)return error('요청을 700자 이내로 줄여 주세요.');
-    if(draft29.length>700&&ask===draft29.slice(0,700).replace(/\s+/g,' '))return error('요청이 700자를 넘어요. 내용을 줄이거나 파일을 첨부하세요.');
+    if(draft29&&draft29.length>700&&ask===draft29.slice(0,700).replace(/\s+/g,' '))return error('요청이 700자를 넘어요. 내용을 줄이거나 파일을 첨부하세요.');
     if(!plan||!name||/[|\r\n]/.test(name+ask)||name.startsWith('id='))return error('담당자와 이름을 확인하고 | 기호는 빼 주세요.');
     if(kind==='전달'&&plan.includes('>'))return error('링크 전달은 한 명 또는 동시 요청으로 선택하세요.');
     if(!ask&&kind==='작성')return error('작성할 내용을 알려 주세요.');
@@ -3323,7 +3423,7 @@
   /* ---------- token ---------- */
   function resetChatState(){
     session++;
-    waitingRooms.clear();
+    waitingRooms.clear();syncPicker30();
     clearTimeout(timer);
     busy=false; queued=null; pollCounter=0;
     msgs.clear(); cache.clear(); imgCache.clear(); pending.clear();
